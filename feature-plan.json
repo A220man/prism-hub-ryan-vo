@@ -103,7 +103,9 @@
         "Modrinth/CurseForge integration",
         "Dependency resolution"
       ],
-      "implementation": [],
+      "implementation": [
+        "app/services/modrinth.py"
+      ],
       "tests": []
     }
   ]

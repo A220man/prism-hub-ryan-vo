@@ -53,3 +53,5 @@ Acceptance:
 - Modrinth/CurseForge integration
 - Dependency resolution
 
+Implementation: `app/services/modrinth.py`
+
