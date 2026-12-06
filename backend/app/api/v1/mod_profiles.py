@@ -6,6 +6,7 @@ from typing import List
 from app.models.mod_profile import ModProfileCreate, ModProfileResponse
 from app.core.database import get_db
 from app.services.mod_profile_service import ModProfileService
+from app.services.modrinth import ModrinthClient
 
 router = APIRouter(prefix="/mod-profiles", tags=["mod-profiles"])
 
@@ -51,3 +52,52 @@ async def delete_mod_profile(mod_profile_id: str, db: AsyncSession = Depends(get
     if not deleted:
         raise HTTPException(status_code=404, detail="Mod profile not found")
     return
+
+
+@router.post("/search", response_model=ModProfileResponse, status_code=status.HTTP_201_CREATED)
+async def search_and_create_mod_profile(
+    query: str = Query(..., description="Modrinth search query"),
+    db: AsyncSession = Depends(get_db),
+):
+    """Search Modrinth for a mod and create a mod profile from the first result."""
+    modrinth = ModrinthClient()
+    try:
+        search_result = modrinth.search_mods(query)
+    except HTTPException:
+        modrinth.close()
+        raise
+    except Exception:
+        modrinth.close()
+        raise HTTPException(status_code=502, detail="Failed to contact Modrinth API")
+    
+    # Process the search results
+    mods = search_result.get("results", [])
+    if not mods:
+        modrinth.close()
+        raise HTTPException(status_code=404, detail="No mods found matching query")
+    
+    # Process the first result
+    first_mod = mods[0]
+    profile_data = modrinth.process_search_result(first_mod)
+    
+    if not profile_data:
+        modrinth.close()
+        raise HTTPException(status_code=502, detail="Failed to parse Modrinth search result")
+    
+    # Create mod profile from the extracted data
+    from datetime import datetime
+    mod_profile = ModProfileCreate(
+        name=profile_data["name"],
+        description=profile_data["description"],
+        game_version=profile_data["game_version"],
+        loader=profile_data["loader"],
+        loader_version=None,
+        mcversion=None,
+        jar_url=profile_data["jar_url"],
+        checksum=profile_data["checksum"],
+    )
+    
+    service = ModProfileService(db)
+    created = await service.create(mod_profile)
+    modrinth.close()
+    return created
