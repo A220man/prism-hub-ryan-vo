@@ -104,7 +104,8 @@
         "Dependency resolution"
       ],
       "implementation": [
-        "app/services/modrinth.py"
+        "app/services/modrinth.py",
+        "app/api/v1/mod_profiles.py"
       ],
       "tests": []
     }
