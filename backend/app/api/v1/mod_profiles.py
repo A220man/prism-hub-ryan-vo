@@ -85,14 +85,13 @@ async def search_and_create_mod_profile(
         raise HTTPException(status_code=502, detail="Failed to parse Modrinth search result")
     
     # Create mod profile from the extracted data
-    from datetime import datetime
     mod_profile = ModProfileCreate(
         name=profile_data["name"],
         description=profile_data["description"],
         game_version=profile_data["game_version"],
         loader=profile_data["loader"],
-        loader_version=None,
-        mcversion=None,
+        loader_version=profile_data.get("loader_version"),
+        mcversion=profile_data.get("mcversion"),
         jar_url=profile_data["jar_url"],
         checksum=profile_data["checksum"],
     )

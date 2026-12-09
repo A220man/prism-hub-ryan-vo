@@ -44,8 +44,8 @@ class ModrinthClient:
     def process_search_result(self, result: Dict[str, Any]) -> Optional[Dict[str, str]]:
         """Extract mod profile data from a Modrinth search result entry.
         
-        Returns dict with: name, description, game_version, loader, 
-        jar_url, checksum if available.
+        Returns dict with: name, description, game_version, loader, loader_version,
+        mcversion, jar_url, checksum if available.
         """
         if not result or "projectId" not in result:
             return None
@@ -80,6 +80,15 @@ class ModrinthClient:
                 loader = tag.get("slug")
                 break
         
+        # Extract loader_version from version metadata (versionNumber)
+        loader_version = None
+        if release_versions:
+            latest_version = release_versions[0]
+            loader_version = latest_version.get("versionNumber")
+        
+        # mcversion is typically the same as game_version for Minecraft mods
+        mcversion = game_version
+        
         # Get basic project info
         name = project.get("title", result.get("title", "Unknown"))
         description = project.get("description", None)
@@ -94,6 +103,8 @@ class ModrinthClient:
             "description": description,
             "game_version": game_version or "unknown",
             "loader": loader or "unknown",
+            "loader_version": loader_version,
+            "mcversion": mcversion,
             "jar_url": download_url,
             "checksum": checksum,
         }
