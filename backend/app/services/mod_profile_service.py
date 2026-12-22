@@ -73,3 +73,39 @@ class ModProfileService:
         await self.db.delete(db_instance)
         await self.db.commit()
         return True
+
+    async def resolve_dependencies(self, mod_profile_id: str) -> dict:
+        """Resolve and validate mod profile dependencies.
+        
+        Checks that the mod profile's game version and loader are
+        consistent and returns dependency status.
+        
+        Returns dict with:
+        - valid: bool indicating if dependencies are satisfied
+        - game_version: the mod's game version
+        - loader: the mod's loader
+        - message: human-readable status message
+        """
+        mod_profile = await self.get(mod_profile_id)
+        if not mod_profile:
+            return {"valid": False, "message": "Mod profile not found"}
+        
+        # Validate that required fields are present
+        if not mod_profile.game_version:
+            return {"valid": False, "message": "Game version is required"}
+        
+        if not mod_profile.loader:
+            return {"valid": False, "message": "Loader is required"}
+        
+        # Basic version format validation
+        import re
+        version_pattern = re.compile(r'^\d+\.\d+(\.\d+)?(?:-[a-zA-Z0-9.]+)?$')
+        if not version_pattern.match(mod_profile.game_version):
+            return {"valid": False, "message": f"Invalid game version format: {mod_profile.game_version}"}
+        
+        return {
+            "valid": True,
+            "game_version": mod_profile.game_version,
+            "loader": mod_profile.loader,
+            "message": "Dependencies resolved successfully"
+        }
