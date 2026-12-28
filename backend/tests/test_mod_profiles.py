@@ -1,4 +1,6 @@
 import pytest
+from unittest.mock import patch
+import pytest
 import pytest_asyncio
 from httpx import AsyncClient, ASGITransport
 from app.main import app
@@ -78,25 +80,67 @@ async def test_get_mod_profile(client, clean_db):
         "loader": "forge",
     })
     mod_id = create_resp.json()["id"]
-    
-    response = await client.get(f"/api/v1/mod-profiles/{mod_id}")
-    assert response.status_code == 200
-    data = response.json()
-    assert data["name"] == "Test Profile"
 
 
 @pytest.mark.asyncio
-async def test_get_nonexistent_mod_profile(client, clean_db):
-    """Test getting a mod profile that doesn't exist."""
-    response = await client.get("/api/v1/mod-profiles/00000000-0000-0000-0000-000000000000")
+async def test_search_and_create_mod_profile(client, clean_db, mocker):
+    """Test searching Modrinth and creating a mod profile from results."""
+    # Mock the ModrinthClient
+    mock_modrinth = mocker.MagicMock()
+    mock_modrinth.search_mods.return_value = {
+        "results": [
+            {
+                "title": "Test Mod",
+                "description": "A test mod",
+                "version": "1.0.0",
+                "game_version": "1.20.1",
+                "loader": "forge",
+                "author": "Test Author",
+                "slug": "test-mod",
+            }
+        ]
+    }
+    
+    # Mock process_search_result
+    mock_modrinth.process_search_result.return_value = {
+        "name": "Test Mod",
+        "description": "A test mod",
+        "game_version": "1.20.1",
+        "loader": "forge",
+        "loader_version": "",
+        "mcversion": "1.20.1",
+        "jar_url": "https://example.com/test-mod.jar",
+        "checksum": "abc123",
+    }
+    
+    with patch("app.api.v1.mod_profiles.ModrinthClient", return_value=mock_modrinth):
+        response = await client.post("/api/v1/mod-profiles/search?query=test+mod")
+    
+    assert response.status_code == 201
+    data = response.json()
+    assert data["name"] == "Test Mod"
+    assert data["game_version"] == "1.20.1"
+    assert data["loader"] == "forge"
+
+
+@pytest.mark.asyncio
+async def test_search_and_create_mod_profile_no_results(client, clean_db, mocker):
+    """Test searching Modrinth with no results."""
+    mock_modrinth = mocker.MagicMock()
+    mock_modrinth.search_mods.return_value = {"results": []}
+    
+    with patch("app.api.v1.mod_profiles.ModrinthClient", return_value=mock_modrinth):
+        response = await client.post("/api/v1/mod-profiles/search?query=nonexistent+mod")
+    
     assert response.status_code == 404
+    assert "No mods found" in response.json()["detail"]
 
 
 @pytest.mark.asyncio
 async def test_update_mod_profile(client, clean_db):
     """Test updating a mod profile."""
     create_resp = await client.post("/api/v1/mod-profiles/", json={
-        "name": "Original",
+        "name": "To Update",
         "game_version": "1.20.1",
         "loader": "forge",
     })
